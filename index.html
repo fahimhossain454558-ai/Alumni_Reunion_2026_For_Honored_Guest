@@ -104,7 +104,7 @@
 
 <script>
 const BG = 'Guest_Card.webp';          // HTML file-er pashe (same folder-e) rakhun
-const PREVIEW_W = 1600;
+const PREVIEW_W = 1200;          // preview choto size-e (fast); download full size-e
 const MAX_PHOTO_SIDE = 3600;
 // Photo-r white frame (template-er fraction hishabe)
 const FRAME = { x: 0.0687, y: 0.3828, w: 0.3540, h: 0.4284, r: 0.017 };
@@ -117,7 +117,20 @@ const FIELDS = [
   { id: 'no',    label: 'Guest Card No.',           icon: 'fa-id-card',        ph: 'E.g. 0101',                x: 0.699,  x2: 0.8627, y: 0.7586, size: 0.027 }
 ];
 
-let photo = null, bgImg = null, ready = false, pending = false;
+let photo = null, photoPrev = null, bgImg = null, bgPrev = null, ready = false, pending = false;
+
+// Boro image-er choto copy (preview fast korar jonno ekbar-i banano hoy)
+function shrink(src, k) {
+  const sw = src.naturalWidth || src.width, sh = src.naturalHeight || src.height;
+  const c = document.createElement('canvas');
+  c.width = Math.round(sw * k); c.height = Math.round(sh * k);
+  c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
+  return c;
+}
+function setPhoto(img) {
+  photo = img;
+  photoPrev = shrink(img, Math.min(1, 1200 / Math.max(img.width, img.height)));
+}
 const $ = id => document.getElementById(id);
 const val = id => $('f_' + id).value.trim();
 
@@ -142,7 +155,8 @@ $('borderSliders').innerHTML = BORDER.map(b => `
     <input type="range" id="${b.id}" min="${b.min}" max="${b.max}" step="${b.step}" value="${b.def}" class="w-full accent-blue-500" oninput="render()">
   </div>`).join('');
 function resetBorder() { BORDER.forEach(b => $(b.id).value = b.def); render(); }
-const loadFonts = () => Promise.all(["'Hind Siliguri'", "'Dancing Script'"].map(f => document.fonts.load('700 40px ' + f)));
+let fontsP = null;
+const loadFonts = () => fontsP || (fontsP = Promise.all(["'Hind Siliguri'", "'Dancing Script'"].map(f => document.fonts.load('700 40px ' + f))));
 const num = id => parseFloat($(id).value);
 
 function save() { FIELDS.forEach(f => localStorage.setItem('guest_' + f.id, $('f_' + f.id).value)); }
@@ -154,12 +168,13 @@ function showPhoto(src) {
 }
 
 window.addEventListener('DOMContentLoaded', () => {
+  loadBg().catch(() => {}); loadFonts();   // form puron korar shomoy-i template load hoye thakbe
   FIELDS.forEach(f => { const v = localStorage.getItem('guest_' + f.id); if (v) $('f_' + f.id).value = v; });
   const saved = localStorage.getItem('guest_photo');
   if (saved) {
     const img = new Image();
     img.onload = () => {
-      photo = img; showPhoto(saved);
+      setPhoto(img); showPhoto(saved);
       if (FIELDS.every(f => val(f.id))) { ready = true; render(); }
     };
     img.src = saved;
@@ -182,7 +197,7 @@ function onPhoto(e) {
     const data = c.toDataURL('image/jpeg', 0.9);
     try { localStorage.setItem('guest_photo', data); } catch (err) { localStorage.removeItem('guest_photo'); }
     const img = new Image();
-    img.onload = () => { photo = img; showPhoto(data); resetPhoto(); };
+    img.onload = () => { setPhoto(img); showPhoto(data); resetPhoto(); };
     img.src = data;
   };
   orig.onerror = () => { URL.revokeObjectURL(url); alert('Ei photo-ti open kora jacche na. JPG ba PNG din.'); };
@@ -199,7 +214,7 @@ function resetAll() {
   $('thumb').classList.add('hidden'); $('upHint').style.display = 'flex';
   ['ctrl', 'jpgBtn', 'pdfBtn'].forEach(id => $(id).classList.add('hidden'));
   $('cv').style.display = 'none'; $('empty').style.display = 'block';
-  photo = null; ready = false;
+  photo = null; photoPrev = null; ready = false;
 }
 
 function onSubmit(e) {
@@ -208,19 +223,20 @@ function onSubmit(e) {
   save(); ready = true; render();
 }
 
+let bgP = null;
 function loadBg() {
-  return new Promise((res, rej) => {
-    if (bgImg) return res(bgImg);
+  if (!bgP) bgP = new Promise((res, rej) => {
     const i = new Image();
-    i.onload = () => { bgImg = i; res(i); };
-    i.onerror = () => rej(new Error('Guest_Card.webp load hoyni. File-ti HTML-er pashe (same folder-e) rakhun.'));
+    i.onload = () => { bgImg = i; bgPrev = shrink(i, Math.min(1, PREVIEW_W / i.naturalWidth)); res(i); };
+    i.onerror = () => { bgP = null; rej(new Error('Guest_Card.webp load hoyni. File-ti HTML-er pashe (same folder-e) rakhun.')); };
     i.src = BG;
   });
+  return bgP;
 }
 
 // Card ankar main function (preview ebong download duto-tei eta)
-function draw(cv, bg, w) {
-  const h = Math.round(w * bg.naturalHeight / bg.naturalWidth);
+function draw(cv, bg, ph, w) {
+  const h = Math.round(w * (bg.naturalHeight || bg.height) / (bg.naturalWidth || bg.width));
   cv.width = w; cv.height = h;
   const c = cv.getContext('2d');
   c.drawImage(bg, 0, 0, w, h);
@@ -234,11 +250,11 @@ function draw(cv, bg, w) {
   c.roundRect ? c.roundRect(fx, fy, fw, fh, FRAME.r * w * bz) : c.rect(fx, fy, fw, fh);
   c.clip();
   c.fillStyle = '#fff'; c.fillRect(fx, fy, fw, fh);
-  if (photo) {
+  if (ph) {
     const z = $('zoom').value / 100;
-    const s = Math.max(fw / photo.width, fh / photo.height) * z;
-    const dw = photo.width * s, dh = photo.height * s;
-    c.drawImage(photo,
+    const s = Math.max(fw / ph.width, fh / ph.height) * z;
+    const dw = ph.width * s, dh = ph.height * s;
+    c.drawImage(ph,
       fx + (fw - dw) / 2 + ($('px').value / 100) * fw,
       fy + (fh - dh) / 2 + ($('py').value / 100) * fh, dw, dh);
   }
@@ -269,9 +285,10 @@ function render() {
   pending = true;
   requestAnimationFrame(async () => {
     try {
-      const bg = await loadBg();
+      if (!bgPrev) $('empty').querySelector('p').textContent = 'Card toiri hocche, ektu opekkha korun...';
+      await loadBg();
       await loadFonts();
-      draw($('cv'), bg, Math.min(bg.naturalWidth, PREVIEW_W));
+      draw($('cv'), bgPrev, photoPrev, bgPrev.width);
       $('empty').style.display = 'none';
       $('cv').style.display = 'block';
       ['ctrl', 'jpgBtn', 'pdfBtn'].forEach(id => $(id).classList.remove('hidden'));
@@ -285,7 +302,7 @@ async function fullCard() {
   const bg = await loadBg();
   await loadFonts();
   const off = document.createElement('canvas');
-  draw(off, bg, bg.naturalWidth);
+  draw(off, bg, photo, bg.naturalWidth);
   return off;
 }
 

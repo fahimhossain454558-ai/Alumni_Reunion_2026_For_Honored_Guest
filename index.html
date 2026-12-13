@@ -108,14 +108,19 @@ const PREVIEW_W = 1200;          // preview choto size-e (fast); download full s
 const MAX_PHOTO_SIDE = 3600;
 // Photo-r white frame (template-er fraction hishabe)
 const FRAME = { x: 0.0687, y: 0.3828, w: 0.3540, h: 0.4284, r: 0.017 };
-// Protita field: x..x2 = line-er shuru-sesh, y = line-er height, size = font size (width-er fraction)
+// Notun template (dot/underline nai): protita field-er
+//   x    = label-er colon (:) ja'ye shesh hoyeche (width-er fraction)
+//   x2   = lekha ankar sheshh shima (right side)
+//   y    = label-er baseline (height-er fraction) -- lekha label-er shathe ek line-e boshbe
+//   size = font size (width-er fraction)
 const FIELDS = [
-  { id: 'name',  label: 'Guest Name',               icon: 'fa-signature',      ph: 'E.g. Rahima Begum',        x: 0.694,  x2: 0.970,  y: 0.5265, size: 0.032, color: '#0b4a36' },
-  { id: 'inv',   label: 'Invited By (Student Name)', icon: 'fa-user-graduate',  ph: 'E.g. Fahim Hossain',       x: 0.7648, x2: 0.9696, y: 0.6185, size: 0.027 },
-  { id: 'batch', label: 'Student Batch',            icon: 'fa-graduation-cap', ph: 'E.g. 2010',                x: 0.6418, x2: 0.7597, y: 0.6573, size: 0.027 },
-  { id: 'rel',   label: 'Relation With Student',    icon: 'fa-people-roof',    ph: 'Spouse / Parent / Family', x: 0.7226, x2: 0.9696, y: 0.6964, size: 0.027 },
-  { id: 'no',    label: 'Guest Card No.',           icon: 'fa-id-card',        ph: 'E.g. 0101',                x: 0.699,  x2: 0.8627, y: 0.7586, size: 0.027 }
+  { id: 'name',  label: 'Guest Name',               icon: 'fa-signature',      ph: 'E.g. Rahima Begum',        x: 0.6837, x2: 0.970, y: 0.5305, size: 0.032, color: '#0b4a36' },
+  { id: 'inv',   label: 'Invited By (Student Name)', icon: 'fa-user-graduate',  ph: 'E.g. Fahim Hossain',       x: 0.7560, x2: 0.970, y: 0.6190, size: 0.027 },
+  { id: 'batch', label: 'Student Batch',            icon: 'fa-graduation-cap', ph: 'E.g. 2010',                x: 0.6331, x2: 0.970, y: 0.6576, size: 0.027 },
+  { id: 'rel',   label: 'Relation With Student',    icon: 'fa-people-roof',    ph: 'Spouse / Parent / Family', x: 0.7136, x2: 0.970, y: 0.6966, size: 0.027 },
+  { id: 'no',    label: 'Guest Card No.',           icon: 'fa-id-card',        ph: 'E.g. 0101',                x: 0.6908, x2: 0.970, y: 0.7586, size: 0.027 }
 ];
+const TEXT_GAP = 0.011;   // colon theke lekha shuru howar duri (width-er fraction)
 
 let photo = null, photoPrev = null, bgImg = null, bgPrev = null, ready = false, pending = false;
 
@@ -260,19 +265,19 @@ function draw(cv, bg, ph, w) {
   }
   c.restore();
 
-  // Text: protita line-er opor, boro hole auto choto hoye fit hobe
+  // Text: label-er colon-er thik pashe, label-er same baseline-e. Boro hole auto choto hoye fit hobe
   c.fillStyle = '#0b1f3a'; c.textAlign = 'left'; c.textBaseline = 'alphabetic';
   FIELDS.forEach(f => {
     const t = val(f.id);
     if (!t) return;
     let px = f.size * w;
-    const maxW = (f.x2 - f.x - 0.014) * w;
+    const maxW = (f.x2 - f.x - TEXT_GAP - 0.006) * w;
     const ff = (f.font ? f.font + ', ' : '') + "'Hind Siliguri', sans-serif";
     c.fillStyle = f.color || '#0b1f3a';
     c.font = `700 ${px}px ${ff}`;
     const m = c.measureText(t).width;
     if (m > maxW) { px *= maxW / m; c.font = `700 ${px}px ${ff}`; }
-    c.fillText(t, (f.x + 0.008) * w, f.y * h - 0.004 * h);
+    c.fillText(t, (f.x + TEXT_GAP) * w, f.y * h);
   });
 }
 
